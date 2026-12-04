@@ -1,0 +1,307 @@
+/* Mission: KOVIL DATE - behaviour */
+(function () {
+  'use strict';
+
+  /* ===== 1. CONFIG: paste your Formspree form ID below ===== */
+  var FORMSPREE_ENDPOINT = 'https://formspree.io/f/xykrazen'; // <-- replace YOUR_FORM_ID
+
+  var $ = function (id) { return document.getElementById(id); };
+  var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var state = { choice: '', current: 'welcome', lastMain: 'invite', scratched: false };
+
+  /* ===== 2. FORMSPREE (single central function) ===== */
+  var pending = {};
+  function send(key, data) {
+    if (pending[key]) return Promise.resolve({ ok: false, duplicate: true });
+    if (FORMSPREE_ENDPOINT.indexOf('YOUR_FORM_ID') !== -1) {
+      return Promise.resolve({ ok: false, reason: 'Formspree ID is not set yet (see README).' });
+    }
+    pending[key] = true;
+    var body = Object.assign({}, data, {
+      invitation_choice: state.choice || 'not chosen yet',
+      submitted_at: new Date().toISOString()
+    });
+    return fetch(FORMSPREE_ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify(body)
+    }).then(function (r) { return { ok: r.ok, reason: r.ok ? '' : 'The server did not accept it.' }; })
+      .catch(function () { return { ok: false, reason: 'No connection.' }; })
+      .then(function (res) { delete pending[key]; return res; });
+  }
+  // Shows the true result of a submission; offers retry on failure.
+  function report(el, res, okText, retryFn) {
+    if (res.duplicate) return;
+    el.className = 'status ' + (res.ok ? 'good' : 'bad');
+    el.textContent = '';
+    if (res.ok) { el.textContent = okText; return; }
+    el.appendChild(document.createTextNode('Could not be saved. ' + (res.reason || '') + ' '));
+    if (retryFn) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'retry'; b.textContent = 'Try again';
+      b.addEventListener('click', retryFn);
+      el.appendChild(b);
+    }
+  }
+
+  /* ===== 3. AUDIO (Web Audio API, no files) ===== */
+  var ctx = null, sfxOn = true, musicOn = false, musicTimer = null, pendingChime = true, lastSfx = 0;
+  function audio() {
+    if (!ctx) {
+      try { var AC = window.AudioContext || window.webkitAudioContext; if (AC) ctx = new AC(); } catch (e) { ctx = null; }
+    }
+    if (ctx && ctx.state === 'suspended') { try { ctx.resume(); } catch (e) {} }
+    return ctx;
+  }
+  function tone(freq, dur, vol, delay, type) {
+    var c = audio(); if (!c) return;
+    try {
+      var t = c.currentTime + (delay || 0), o = c.createOscillator(), g = c.createGain();
+      o.type = type || 'sine'; o.frequency.value = freq;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol || 0.05, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + dur + 0.05);
+    } catch (e) {}
+  }
+  function noise(dur, vol, freq, sweep) {
+    var c = audio(); if (!c) return;
+    try {
+      var n = Math.floor(c.sampleRate * dur), buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0);
+      for (var i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+      var s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime;
+      s.buffer = buf; f.type = 'bandpass'; f.frequency.setValueAtTime(freq, t);
+      if (sweep) f.frequency.exponentialRampToValueAtTime(sweep, t + dur);
+      g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      s.connect(f); f.connect(g); g.connect(c.destination); s.start();
+    } catch (e) {}
+  }
+  // sfx wrapper: honours mute and avoids overlapping pile-ups
+  function sfx(fn, gap) {
+    if (!sfxOn) return;
+    var now = Date.now(); if (now - lastSfx < (gap || 120)) return; lastSfx = now;
+    fn();
+  }
+  var sounds = {
+    chime: function () { sfx(function () { [784, 988, 1175].forEach(function (f, i) { tone(f, 1.2, 0.05, i * 0.18); }); }, 0); },
+    click: function () { sfx(function () { tone(660, 0.12, 0.04); }); },
+    whoosh: function () { sfx(function () { noise(0.5, 0.05, 400, 2400); }, 0); },
+    scratch: function () { sfx(function () { noise(0.07, 0.06, 3000); }, 70); },
+    sparkle: function () { sfx(function () { [1568, 1976, 2349, 2637].forEach(function (f, i) { tone(f, 0.4, 0.03, i * 0.08); }); }, 0); },
+    celebrate: function () { sfx(function () { [523, 659, 784, 1047].forEach(function (f, i) { tone(f, 0.9, 0.05, i * 0.15); }); }, 0); }
+  };
+  // Gentle looping pentatonic melody (generated, royalty-free)
+  var melody = [262, 330, 392, 330, 294, 392, 440, 392, 349, 440, 523, 440, 392, 330, 294, 330], mi = 0;
+  function startMusic() {
+    if (musicTimer || !audio()) return;
+    musicTimer = setInterval(function () {
+      if (!musicOn) return;
+      tone(melody[mi % melody.length], 1.4, 0.022, 0, 'triangle');
+      if (mi % 4 === 0) tone(melody[mi % melody.length] / 2, 2.4, 0.02, 0, 'sine');
+      mi++;
+    }, 650);
+  }
+  function stopMusic() { clearInterval(musicTimer); musicTimer = null; }
+  // Autoplay rule: try now, otherwise unlock on first interaction
+  function unlock() {
+    if (audio() && pendingChime) { pendingChime = false; sounds.chime(); }
+    if (musicOn) startMusic();
+  }
+  ['pointerdown', 'keydown', 'touchstart'].forEach(function (ev) {
+    document.addEventListener(ev, function once() { unlock(); }, { once: true, passive: true });
+  });
+  try { var c0 = audio(); if (c0 && c0.state === 'running') { pendingChime = false; sounds.chime(); } } catch (e) {}
+
+  $('sfxToggle').addEventListener('click', function () {
+    sfxOn = !sfxOn; this.setAttribute('aria-pressed', sfxOn);
+    this.setAttribute('aria-label', 'Sound effects ' + (sfxOn ? 'on' : 'off'));
+    if (sfxOn) sounds.click();
+  });
+  $('musicToggle').addEventListener('click', function () {
+    musicOn = !musicOn; this.setAttribute('aria-pressed', musicOn);
+    this.setAttribute('aria-label', 'Background music ' + (musicOn ? 'on' : 'off'));
+    if (musicOn) { audio(); startMusic(); } else stopMusic();
+  });
+
+  /* ===== 4. NAVIGATION ===== */
+  var order = ['invite', 'thoughts', 'scratch', 'promise', 'extras', 'final'];
+  function show(id, quiet) {
+    document.querySelectorAll('.screen').forEach(function (s) { s.classList.remove('active'); });
+    var el = $(id); if (!el) return;
+    el.classList.add('active'); state.current = id;
+    if (order.indexOf(id) !== -1) state.lastMain = id;
+    window.scrollTo(0, 0);
+    if (!quiet) sounds.whoosh();
+    var idx = order.indexOf(id), inFlow = idx !== -1;
+    $('topbar').hidden = id === 'welcome';
+    $('stepnav').hidden = !inFlow;
+    $('prevBtn').hidden = idx <= 0; $('nextBtn').hidden = idx === order.length - 1;
+    if (inFlow) {
+      $('progressFill').style.width = ((idx + 1) / order.length * 100) + '%';
+      $('progress').setAttribute('aria-valuenow', idx + 1);
+    }
+    var h = el.querySelector('h1,h2'); if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }
+    if (id === 'scratch') setTimeout(initScratch, 60);
+  }
+  $('prevBtn').addEventListener('click', function () { sounds.click(); show(order[Math.max(0, order.indexOf(state.current) - 1)]); });
+  $('nextBtn').addEventListener('click', function () { sounds.click(); show(order[Math.min(order.length - 1, order.indexOf(state.current) + 1)]); });
+
+  /* ===== 5. EFFECTS ===== */
+  function floaters(chars, count) {
+    if (reduceMotion) return;
+    for (var i = 0; i < count; i++) {
+      var s = document.createElement('span'); s.className = 'float';
+      s.textContent = chars[Math.floor(Math.random() * chars.length)];
+      s.style.left = Math.random() * 95 + 'vw'; s.style.fontSize = (16 + Math.random() * 20) + 'px';
+      s.style.setProperty('--x', (Math.random() * 80 - 40) + 'px'); s.style.setProperty('--r', (Math.random() * 120 - 60) + 'deg');
+      s.style.setProperty('--d', (2.8 + Math.random() * 2) + 's'); s.style.animationDelay = (Math.random() * 0.8) + 's';
+      document.body.appendChild(s);
+      setTimeout(function (n) { n.remove(); }.bind(null, s), 6000);
+    }
+  }
+  function sparkles(host, count) {
+    if (reduceMotion) return;
+    var r = host.getBoundingClientRect();
+    for (var i = 0; i < count; i++) {
+      var s = document.createElement('span'); s.className = 'spark'; s.textContent = '✨';
+      s.style.position = 'fixed'; s.style.left = (r.left + r.width * Math.random()) + 'px'; s.style.top = (r.top + r.height * Math.random()) + 'px';
+      s.style.setProperty('--x', (Math.random() * 60 - 30) + 'px'); s.style.setProperty('--y', (Math.random() * -60) + 'px');
+      document.body.appendChild(s); setTimeout(function (n) { n.remove(); }.bind(null, s), 1300);
+    }
+  }
+
+  /* ===== 6. WELCOME + INVITATION ===== */
+  $('openBtn').addEventListener('click', function () { unlock(); sounds.chime(); show('invite'); });
+
+  function choose(label, replyText) {
+    state.choice = label; sounds.click();
+    $('inviteReply').textContent = replyText;
+    var st = $('inviteStatus'); st.className = 'status'; st.textContent = 'Saving your answer...';
+    function go() { send('invite', { form_type: 'invitation_choice', invitation_response: label }).then(function (r) { report(st, r, 'Your answer has been recorded. ✓', go); }); }
+    go();
+  }
+  $('yesBtn').addEventListener('click', function () {
+    choose('YES', 'Finally! You made my day! ❤️'); sounds.celebrate(); floaters(['❤️', '💗', '🌸', '✨'], 22);
+  });
+  $('thinkBtn').addEventListener('click', function () {
+    choose('Let me think...', 'Take your time. No pressure! But I\'m secretly hoping for a YES. 😂');
+  });
+  $('faqBtn').addEventListener('click', function () { sounds.click(); show('faq'); });
+  $('faqBack').addEventListener('click', function () { sounds.click(); show('invite'); });
+  $('noBtn').addEventListener('click', function () { sounds.click(); goNo(); });
+
+  function goNo() {
+    state.choice = 'NO'; show('no');
+    var st = $('noStatus'); st.className = 'status'; st.textContent = '';
+    function go() { send('no', { form_type: 'invitation_choice', invitation_response: 'NO' }).then(function (r) { report(st, r, 'Your answer has been recorded. ✓', go); }); }
+    go();
+  }
+  $('noBack').addEventListener('click', function () { sounds.click(); show('scratch'); });
+
+  /* ===== 7. THOUGHTS FORM ===== */
+  var form = $('thoughtsForm'), q3 = $('q3');
+  q3.min = new Date().toISOString().slice(0, 10);
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var err = $('formErr'); err.textContent = '';
+    if (!$('q1').value.trim()) { err.textContent = 'Please tell me what you think about the plan.'; $('q1').focus(); return; }
+    var ans = form.querySelector('input[name="invitation_answer"]:checked');
+    if (!ans) { err.textContent = 'Please choose your answer to my invitation.'; return; }
+    var btn = $('thoughtsSubmit'); if (btn.disabled) return;
+    btn.disabled = true; btn.textContent = 'Sending...'; sounds.click();
+    state.choice = ans.value;
+    send('thoughts', {
+      form_type: 'thoughts_form',
+      thoughts_about_plan: $('q1').value.trim(), preferred_temple: $('q2').value.trim(),
+      preferred_date: q3.value, anything_else: $('q4').value.trim(), invitation_answer: ans.value
+    }).then(function (res) {
+      btn.disabled = false; btn.textContent = 'Send your little thoughts 💌';
+      if (res.duplicate) return;
+      if (!res.ok) { err.textContent = 'Your answers were not sent. ' + (res.reason || '') + ' Nothing is lost, so please try again.'; return; }
+      form.hidden = true; $('thoughtsOk').hidden = false; sounds.sparkle(); floaters(['💌', '🌸'], 10);
+      if (ans.value === 'NO') setTimeout(function () { show('no', true); $('noStatus').textContent = ''; }, 1800);
+    });
+  });
+
+  /* ===== 8. SCRATCH CARD ===== */
+  var cv = $('scratchCanvas'), cx = null, drawing = false, revealed = false, moves = 0, scratchReady = false;
+  function initScratch() {
+    if (revealed) return;
+    var w = cv.parentElement.clientWidth, h = cv.parentElement.clientHeight;
+    if (!w || !h) return;
+    var dpr = window.devicePixelRatio || 1;
+    cv.width = w * dpr; cv.height = h * dpr; cx = cv.getContext('2d'); cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var g = cx.createLinearGradient(0, 0, w, h);
+    g.addColorStop(0, '#d8b974'); g.addColorStop(0.5, '#C5A15A'); g.addColorStop(1, '#a98443');
+    cx.globalCompositeOperation = 'source-over'; cx.fillStyle = g; cx.fillRect(0, 0, w, h);
+    cx.fillStyle = 'rgba(255,248,237,.85)'; cx.textAlign = 'center'; cx.font = '46px serif'; cx.fillText('❤', w / 2, h / 2 + 6);
+    cx.font = '600 15px sans-serif'; cx.fillText('Scratch here', w / 2, h / 2 + 38);
+    scratchReady = true;
+  }
+  function pos(e) { var r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+  function scratchAt(e) {
+    if (!scratchReady || revealed) return;
+    var p = pos(e); cx.globalCompositeOperation = 'destination-out';
+    cx.beginPath(); cx.arc(p.x, p.y, 20, 0, Math.PI * 2); cx.fill();
+    sounds.scratch();
+    if (++moves % 8 === 0) checkScratch();
+  }
+  function checkScratch() {
+    try {
+      var w = cv.width, h = cv.height, d = cx.getImageData(0, 0, w, h).data, clear = 0, total = 0;
+      for (var i = 3; i < d.length; i += 64) { total++; if (d[i] === 0) clear++; }
+      if (clear / total > 0.45) doReveal();
+    } catch (e) { doReveal(); }
+  }
+  function doReveal() {
+    if (revealed) return; revealed = true; cv.classList.add('gone');
+    $('revealBtn').hidden = true; sounds.sparkle(); sparkles($('scratchWrap'), 14);
+  }
+  cv.addEventListener('pointerdown', function (e) { drawing = true; try { cv.setPointerCapture(e.pointerId); } catch (x) {} scratchAt(e); e.preventDefault(); });
+  cv.addEventListener('pointermove', function (e) { if (drawing) { scratchAt(e); e.preventDefault(); } });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) { cv.addEventListener(ev, function () { if (drawing) { drawing = false; checkScratch(); } }); });
+  $('revealBtn').addEventListener('click', function () { sounds.click(); doReveal(); });
+  window.addEventListener('resize', function () { if (!revealed && state.current === 'scratch') initScratch(); });
+
+  /* ===== 9. PROMISE ===== */
+  $('dealBtn').addEventListener('click', function () {
+    sounds.click(); sounds.celebrate();
+    $('dealReply').textContent = 'Promise accepted. Now we just need to make it happen! 🫂';
+    floaters(['💗', '❤️'], 14);
+  });
+
+  /* ===== 10. EXTRAS ===== */
+  document.querySelectorAll('.mood').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var mood = b.getAttribute('data-mood'), st = $('moodStatus');
+      document.querySelectorAll('.mood').forEach(function (x) { x.classList.remove('selected'); x.setAttribute('aria-pressed', 'false'); });
+      b.classList.add('selected'); b.setAttribute('aria-pressed', 'true'); sounds.click();
+      st.className = 'status'; st.textContent = 'Saving your mood...';
+      function go() { send('mood', { form_type: 'mood_selector', selected_mood: mood }).then(function (r) { report(st, r, 'Lovely choice: ' + mood + ' Noted! ❤️', go); }); }
+      go();
+    });
+  });
+  $('secretBtn').addEventListener('click', function () {
+    var m = $('secretMsg'); if (!m.hidden) return;
+    m.hidden = false; sounds.sparkle(); sparkles(m, 12); this.textContent = 'Babe, you clicked it 👀';
+  });
+  $('guestBtn').addEventListener('click', function () {
+    var note = $('guestNote').value.trim(), err = $('guestErr'), st = $('guestStatus'), btn = this;
+    err.textContent = ''; st.textContent = '';
+    if (!note) { err.textContent = 'Write a little something first.'; $('guestNote').focus(); return; }
+    if (btn.disabled) return; btn.disabled = true; sounds.click();
+    send('guest', { form_type: 'guestbook_note', guestbook_message: note }).then(function (r) {
+      btn.disabled = false;
+      if (r.ok) { $('guestNote').value = ''; sounds.sparkle(); }
+      report(st, r, 'Note received. I\'ll keep it close. 💌', null);
+    });
+  });
+
+  /* ===== 11. FINAL ===== */
+  $('finalBtn').addEventListener('click', function () {
+    this.hidden = true; $('finale').hidden = false; sounds.celebrate();
+    floaters(['❤️', '💗', '🌸', '🌼', '✨'], 36); setTimeout(function () { floaters(['✨', '🌸'], 20); }, 1800);
+  });
+
+  show('welcome', true);
+})();

@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mission: KOVIL DATE</title>
+<meta name="theme-color" content="#FFF8ED">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Nunito:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="Kovil_Date.css">
+</head>
+<body>
+<div class="kolam" aria-hidden="true"></div>
+
+<header class="topbar" id="topbar" hidden>
+  <div class="progress" id="progress" role="progressbar" aria-label="Progress" aria-valuemin="1" aria-valuemax="6" aria-valuenow="1"><span id="progressFill"></span></div>
+  <div class="toggles">
+    <button type="button" class="tbtn" id="sfxToggle" aria-pressed="true" aria-label="Sound effects on" title="Sound effects">🔔</button>
+    <button type="button" class="tbtn" id="musicToggle" aria-pressed="false" aria-label="Background music off" title="Background music">🎵</button>
+  </div>
+</header>
+
+<main id="app">
+
+<!-- 1 WELCOME -->
+<section class="screen active" id="welcome" aria-labelledby="h-welcome">
+  <div class="card">
+    <svg class="art" viewBox="0 0 240 150" role="img" aria-label="A temple with flowers and hearts">
+      <g fill="none" stroke="#C5A15A" stroke-width="2" stroke-linejoin="round">
+        <path d="M60 140h120M70 140v-18h100v18M80 122v-20h80v20M92 102V84h56v18M104 84V68h32v16M114 68V54h12v14"/>
+        <path d="M120 54V44" /><circle cx="120" cy="40" r="4" fill="#C5A15A"/>
+        <path d="M112 140v-22h16v22"/>
+      </g>
+      <g fill="#D9A6A0"><circle cx="30" cy="120" r="7"/><circle cx="38" cy="112" r="7"/><circle cx="22" cy="112" r="7"/><circle cx="30" cy="104" r="7"/><circle cx="210" cy="120" r="7"/><circle cx="218" cy="112" r="7"/><circle cx="202" cy="112" r="7"/><circle cx="210" cy="104" r="7"/></g>
+      <g fill="#C5A15A"><circle cx="30" cy="112" r="4"/><circle cx="210" cy="112" r="4"/></g>
+      <path d="M30 124v20M210 124v20" stroke="#8aa07a" stroke-width="2"/>
+      <path fill="#D9A6A0" d="M60 40c-6-8-18 0-8 10l8 7 8-7c10-10-2-18-8-10zM180 30c-5-7-15 0-7 8l7 6 7-6c8-8-2-15-7-8z"/>
+    </svg>
+    <h1 id="h-welcome">A Little Surprise for You ❤️</h1>
+    <p class="lead">Someone has planned something special for you.</p>
+    <button type="button" class="btn primary" id="openBtn">Open Your Surprise ✨</button>
+  </div>
+</section>
+
+<!-- 2 INVITATION -->
+<section class="screen" id="invite" aria-labelledby="h-invite">
+  <div class="card">
+    <h2 id="h-invite">I Have a Little Wish...</h2>
+    <div class="msg">
+      <p>I have a little wish...</p>
+      <p>What if we spend a day together?</p>
+      <p>Visit a beautiful temple, enjoy the peaceful moments, share a few laughs, take some pictures and create memories that we'll smile about later.</p>
+      <p>Honestly, having you there would make the day even more special.</p>
+      <p>So, my favourite person...</p>
+      <p><strong>Would you go on a Kovil date with me? 🛕❤️</strong></p>
+    </div>
+    <div class="choices">
+      <button type="button" class="btn primary" id="yesBtn">YES! ❤️</button>
+      <button type="button" class="btn" id="thinkBtn">Let me think...</button>
+      <button type="button" class="btn" id="faqBtn">I have questions! 👀</button>
+    </div>
+    <p class="reply" id="inviteReply" role="status" aria-live="polite"></p>
+    <p class="status" id="inviteStatus" role="status" aria-live="polite"></p>
+    <button type="button" class="quiet" id="noBtn">No, thank you</button>
+  </div>
+</section>
+
+<!-- 3 THOUGHTS -->
+<section class="screen" id="thoughts" aria-labelledby="h-thoughts">
+  <div class="card">
+    <h2 id="h-thoughts">A Little Space for Your Thoughts</h2>
+    <p>Okay, now I want to hear from you.</p>
+    <p>No right or wrong answers. Just tell me what's on your mind. ❤️</p>
+    <form id="thoughtsForm" novalidate>
+      <label for="q1">What do you think about this little plan?</label>
+      <textarea id="q1" name="thoughts_about_plan" rows="3" required></textarea>
+      <label for="q2">Which temple would you like us to visit?</label>
+      <input type="text" id="q2" name="preferred_temple">
+      <label for="q3">When would you prefer to go?</label>
+      <input type="date" id="q3" name="preferred_date">
+      <label for="q4">Anything else you'd like to tell me?</label>
+      <textarea id="q4" name="anything_else" rows="3"></textarea>
+      <fieldset>
+        <legend>Your answer to my invitation?</legend>
+        <label class="radio"><input type="radio" name="invitation_answer" value="YES" required> YES ❤️</label>
+        <label class="radio"><input type="radio" name="invitation_answer" value="Let me think..."> Let me think...</label>
+        <label class="radio"><input type="radio" name="invitation_answer" value="NO"> NO ❤️</label>
+      </fieldset>
+      <p class="err" id="formErr" role="alert"></p>
+      <button type="submit" class="btn primary" id="thoughtsSubmit">Send your little thoughts 💌</button>
+    </form>
+    <div class="success" id="thoughtsOk" hidden>
+      <div class="big">💌</div>
+      <p>Your little thoughts are on their way to me. Thank you, truly. ❤️</p>
+    </div>
+  </div>
+</section>
+
+<!-- 4 SCRATCH -->
+<section class="screen" id="scratch" aria-labelledby="h-scratch">
+  <div class="card">
+    <h2 id="h-scratch">A Little Surprise for You, Babe! 💌</h2>
+    <p id="scratchIntro"> there's a little something hidden here.<br>Scratch it and find out. Don't be lazy! 👀</p>
+    <div class="scratchWrap" id="scratchWrap">
+      <div class="reveal" id="scratchMsg">
+        <p>You know what, My Girl?</p>
+        <p>I don't need a perfect plan or a perfect place.</p>
+        <p>A little time with you is enough to make an ordinary day feel special. ❤️</p>
+      </div>
+      <canvas id="scratchCanvas" aria-label="Scratch card. Drag to scratch."></canvas>
+    </div>
+    <button type="button" class="quiet" id="revealBtn">Reveal without scratching</button>
+  </div>
+</section>
+
+<!-- 5 PROMISE -->
+<section class="screen" id="promise" aria-labelledby="h-promise">
+  <div class="card gold-double">
+    <h2 id="h-promise">A Little Promise,Candy? 💗</h2>
+    <p>Before we make this little adventure happen, I have a few tiny requests.</p>
+    <ul class="promise">
+      <li>Let's forget our worries for a while.</li>
+      <li>Laugh until our cheeks hurt.</li>
+      <li>Take lots of pictures.</li>
+      <li>Make beautiful memories.</li>
+      <li>And most importantly, let's enjoy every little moment together.</li>
+    </ul>
+    <p><strong>Deal ah? chlo ❤️</strong></p>
+    <button type="button" class="btn primary" id="dealBtn">Deal,💗</button>
+    <p class="reply" id="dealReply" role="status" aria-live="polite"></p>
+  </div>
+</section>
+
+<!-- 6 EXTRAS -->
+<section class="screen" id="extras" aria-labelledby="h-extras">
+  <div class="stack">
+    <div class="card">
+      <h2 id="h-extras">What kind of day are we planning, Babe?</h2>
+      <div class="moods" role="group" aria-label="Choose a mood">
+        <button type="button" class="btn mood" data-mood="Peaceful and relaxing 🌿">Peaceful and relaxing 🌿</button>
+        <button type="button" class="btn mood" data-mood="A little adventurous ✨">A little adventurous ✨</button>
+        <button type="button" class="btn mood" data-mood="Food, fun and laughter 🍰">Food, fun and laughter 🍰</button>
+        <button type="button" class="btn mood" data-mood="Pictures and memories 📸">Pictures and memories 📸</button>
+        <button type="button" class="btn mood" data-mood="A little bit of everything ❤️">A little bit of everything ❤️</button>
+      </div>
+      <p class="status" id="moodStatus" role="status" aria-live="polite"></p>
+    </div>
+    <div class="card">
+      <button type="button" class="btn secret" id="secretBtn">Babe, don't click this... 👀</button>
+      <div class="msg reveal-on" id="secretMsg" hidden>
+        <p>You actually clicked it? 😂</p>
+        <p>I knew your curiosity would win.</p>
+        <p>Here's your secret message:</p>
+        <p><strong>You are enough for me,my cutiepie 💋</strong></p>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Before You Leave, Babe...</h3>
+      <p>Leave me a little message.</p>
+      <p>Something you'd like me to remember, something you're thinking about, or absolutely anything.</p>
+      <p>I'll keep it close. 💌</p>
+      <label for="guestNote" class="sr">Your message</label>
+      <textarea id="guestNote" rows="3"></textarea>
+      <p class="err" id="guestErr" role="alert"></p>
+      <button type="button" class="btn primary" id="guestBtn">Leave a Note</button>
+      <p class="status" id="guestStatus" role="status" aria-live="polite"></p>
+    </div>
+  </div>
+</section>
+
+<!-- 7 FINAL -->
+<section class="screen" id="final" aria-labelledby="h-final">
+  <div class="card">
+    <h2 id="h-final">One Last Thing, My Candy...</h2>
+    <p>Whatever your answer is, I'm glad I made this little surprise for you.</p>
+    <p>I hope this brings a smile to your face.</p>
+    <p>And if you say yes... let's make this Kovil date a beautiful memory. ❤️</p>
+    <button type="button" class="btn primary" id="finalBtn">One Last Surprise! ✨</button>
+    <div class="finale" id="finale" hidden>
+      <div class="heartbig" aria-hidden="true">❤️</div>
+      <p class="finalmsg">The best part of this plan? Getting to spend it with you. ❤️</p>
+      <p class="wait"><em>Waiting for that day...</em></p>
+    </div>
+  </div>
+</section>
+
+<!-- 8 FAQ -->
+<section class="screen" id="faq" aria-labelledby="h-faq">
+  <div class="card">
+    <h2 id="h-faq">Got Questions? I've Got Answers!</h2>
+    <dl class="faq">
+      <dt>Q1. Is this really a date?</dt>
+      <dd>Well... what do you think? A little temple visit, quality time and memories together. You decide. 😉</dd>
+      <dt>Q2. Why a Kovil date?</dt>
+      <dd>Because peaceful places and good company make a lovely combination. ❤️</dd>
+      <dt>Q3. Do I have to say yes right now?</dt>
+      <dd>No pressure! Take your time. But I am secretly hoping for a YES. 😂</dd>
+      <dt>Q4. What if I have another plan in mind?</dt>
+      <dd>Tell me! This little adventure can be planned together.</dd>
+    </dl>
+    <p>Still curious? You can always ask me directly, my Sweetheart! 💗</p>
+    <button type="button" class="btn primary" id="faqBack">Back to the Invitation ❤️</button>
+  </div>
+</section>
+
+<!-- NO -->
+<section class="screen" id="no" aria-labelledby="h-no">
+  <div class="card">
+    <h2 id="h-no">That's Okay, Babe. ❤️</h2>
+    <p>Your happiness matters more than this little plan.</p>
+    <p>No pressure, no hard feelings. I'm still glad I got to make this little surprise for you.</p>
+    <p>And don't worry, our friendship stays just as special. ❤️</p>
+    <p class="status" id="noStatus" role="status" aria-live="polite"></p>
+    <button type="button" class="btn primary" id="noBack">Back to the Memories 💗</button>
+  </div>
+</section>
+
+</main>
+
+<nav class="stepnav" id="stepnav" hidden aria-label="Section navigation">
+  <button type="button" class="btn" id="prevBtn">← Back</button>
+  <button type="button" class="btn" id="nextBtn">Next →</button>
+</nav>
+
+<script src="KOvil_Date.crdownload"></script>
+</body>
+</html>
